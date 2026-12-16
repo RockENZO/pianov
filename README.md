@@ -5,9 +5,10 @@ It shows the notes; it does not make sound.
 
 ## What it does
 
-- Parses Standard MIDI Files (format 0, 1 and 2) in `pianov/MidiFile.swift`: header and track
+- Parses Standard MIDI Files (format 0 and 1; format 2 is rejected) in `pianov/MidiFile.swift`: header and track
   chunks, delta times, running status, meta and SysEx events, and tempo changes from any track.
-  Note On with velocity 0 counts as Note Off. SMPTE time division is not supported.
+  Note On with velocity 0 counts as Note Off; notes pair within their track in file order.
+  SMPTE time division is not supported.
 - Sizes the keyboard to the song's pitch range (`pianov/KeyboardLayout.swift`) and scrolls it
   sideways when it is wider than the screen. Black keys sit on the gaps between white keys.
 - Plays on a wall-clock timer with Play/Pause and Stop, and stops at the end of the song.
