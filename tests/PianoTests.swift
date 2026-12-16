@@ -53,6 +53,8 @@ struct PianoTests {
             ("meta, SysEx and unknown chunks are skipped", skippedEvents),
             ("invalid files are rejected", invalidFiles),
             ("keyboard keys line up with the gaps", keyboardLayout),
+            ("practice playback preserves song time across speed and seek changes", practiceSpeed),
+            ("loop boundaries, overshoot, pause and reset", practiceLoop),
             ("playback clock starts once, pauses and ends", playback),
         ]
         var failures = 0
@@ -167,6 +169,72 @@ struct PianoTests {
         try check(layout.totalWidth == 140, "width \(layout.totalWidth)")
         try check(KeyboardLayout(covering: []).range == KeyboardLayout.defaultRange, "default range")
         try check(KeyboardLayout(covering: [21, 108]).whiteKeys.count == 52, "88-key piano has 52 white keys")
+    }
+
+    static func practiceSpeed() throws {
+        let model = PianoViewModel()
+        let song = try Data(contentsOf: URL(fileURLWithPath: "Mark-Northam-Married-Life-From-Up.mid"))
+        try model.load(midiData: song)
+        let zero = Date(timeIntervalSinceReferenceDate: 1000)
+        model.start(at: zero)
+        model.setSpeed(0.5, at: zero + 2)
+        try check(close(model.currentTime, 2), "lost elapsed time on rate change")
+        model.advance(to: zero + 4)
+        try check(close(model.currentTime, 3), "half speed")
+        model.seek(to: 20, at: zero + 4)
+        model.advance(to: zero + 6)
+        try check(close(model.currentTime, 21), "seek at half speed")
+        model.setSpeed(.nan)
+        model.seek(to: .infinity)
+        try check(model.speed == 0.5 && model.currentTime == 21, "invalid values")
+        model.pause()
+        model.setSpeed(1.25)
+        model.start(at: zero + 10)
+        model.advance(to: zero + 12)
+        try check(close(model.currentTime, 23.5), "resume at new speed")
+        model.advance(to: zero + 200)
+        try check(!model.isPlaying && model.currentTime == model.duration, "end at faster speed")
+        model.markStart()
+        try check(model.practiceLoop == .off, "no passage begins at song end")
+        try model.load(midiData: song)
+        try check(model.currentTime == 0 && model.speed == 1, "fresh load")
+    }
+
+    static func practiceLoop() throws {
+        let model = PianoViewModel()
+        try model.load(midiData: Data(contentsOf: URL(fileURLWithPath: "Mark-Northam-Married-Life-From-Up.mid")))
+        let zero = Date(timeIntervalSinceReferenceDate: 1000)
+        model.seek(to: 2)
+        model.markStart()
+        model.markEnd()
+        model.seek(to: 1)
+        model.markEnd()
+        try check(!model.canMarkEnd && model.practiceLoop == .marking(2), "reject empty or reversed range")
+        model.seek(to: 5)
+        model.markEnd()
+        try check(!model.isPlaying && model.currentTime == 2, "paused loop starts at A")
+        model.start(at: zero)
+        model.advance(to: zero + 3)
+        try check(model.currentTime == 2, "B is exclusive")
+        model.advance(to: zero + 301)
+        try check(model.currentTime == 3 && model.isPlaying, "delayed frame beyond song duration")
+        model.setSpeed(0.5, at: zero + 301)
+        model.advance(to: zero + 306)
+        try check(model.currentTime == 2.5, "rate change inside loop")
+        model.clearLoop(at: zero + 306)
+        model.advance(to: zero + 308)
+        try check(model.currentTime == 3.5, "clear continues from visible position")
+        model.markStart(at: zero + 308)
+        model.advance(to: zero + 310)
+        model.markEnd(at: zero + 310)
+        try check(model.isPlaying && model.currentTime == 3.5, "live markers")
+        model.seek(to: 4, at: zero + 310)
+        try check(model.practiceLoop == .repeating(3.5..<4.5), "inside seek")
+        model.seek(to: 4.5, at: zero + 310)
+        try check(model.practiceLoop == .off, "seek to B exits loop")
+        model.markStart(at: zero + 310)
+        model.stop()
+        try check(model.currentTime == 0 && model.practiceLoop == .off && model.speed == 0.5, "stop")
     }
 
     static func playback() throws {
