@@ -1,103 +1,89 @@
+import Combine
 import Foundation
 
-struct Note: Identifiable {
-    let id = UUID()
-    let pitch: Int  // MIDI note number
-    let startTime: Double
-    let duration: Double
-}
+final class PianoViewModel: ObservableObject {
+    @Published private(set) var currentTime: Double = 0
+    @Published private(set) var notes: [Note] = []
+    @Published private(set) var keyboardLayout = KeyboardLayout(covering: [])
+    @Published private(set) var isPlaying = false
 
-class PianoViewModel: ObservableObject {
-    @Published var currentTime: Double = 0
-    @Published var notes: [Note] = []
-    var timer: Timer?
-    
-    func loadMidiFile(named fileName: String) throws {
-        guard let url = Bundle.main.url(forResource: fileName, withExtension: "mid") else {
-            throw NSError(domain: "PianoViewModel", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unable to find MIDI file"])
-        }
-        
-        let data = try Data(contentsOf: url)
-        try parseMidiData(data)
+    /// When the song ends: the release of its last note.
+    private(set) var duration: Double = 0
+
+    private var timer: Timer?
+    /// The wall-clock moment that corresponds to `currentTime == 0` while playing.
+    private var playbackOrigin: Date?
+
+    deinit {
+        timer?.invalidate()
     }
-    
-    private func parseMidiData(_ data: Data) throws {
-        // Reset notes array
-        notes = []
-        
-        var index = 0
-        var time: Double = 0
-        var activeNotes: [Int: Double] = [:]
-        
-        while index < data.count {
-            guard index + 2 < data.count else {
-                throw NSError(domain: "PianoViewModel", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unexpected end of MIDI data"])
-            }
-            
-            let eventType = data[index] >> 4
-            let channel = data[index] & 0x0F
-            index += 1
-            
-            switch eventType {
-            case 0x9:  // Note On
-                let pitch = Int(data[index])
-                index += 1
-                let velocity = Int(data[index])
-                index += 1
-                if velocity > 0 {
-                    activeNotes[pitch] = time
-                } else {
-                    if let startTime = activeNotes[pitch] {
-                        notes.append(Note(pitch: pitch, startTime: startTime, duration: time - startTime))
-                        activeNotes[pitch] = nil
-                    }
-                }
-            case 0x8:  // Note Off
-                let pitch = Int(data[index])
-                index += 2
-                if let startTime = activeNotes[pitch] {
-                    notes.append(Note(pitch: pitch, startTime: startTime, duration: time - startTime))
-                    activeNotes[pitch] = nil
-                }
-            default:
-                index += 2
-            }
-            
-            // Parse delta time (variable-length quantity)
-            var deltaTime: UInt32 = 0
-            var byte: UInt8
-            repeat {
-                guard index < data.count else {
-                    throw NSError(domain: "PianoViewModel", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unexpected end of MIDI data while parsing delta time"])
-                }
-                byte = data[index]
-                deltaTime = (deltaTime << 7) | UInt32(byte & 0x7F)
-                index += 1
-            } while byte & 0x80 != 0
-            
-            time += Double(deltaTime) / 480.0  // Assuming 480 ticks per quarter note
+
+    func loadMidiFile(named fileName: String, bundle: Bundle = .main) throws {
+        guard let url = bundle.url(forResource: fileName, withExtension: "mid") else {
+            throw NSError(domain: "PianoViewModel", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "Unable to find \(fileName).mid in the app bundle"])
         }
-        
-        if notes.isEmpty {
-            throw NSError(domain: "PianoViewModel", code: 4, userInfo: [NSLocalizedDescriptionKey: "No notes found in MIDI file"])
-        }
-        
-        print("Parsed notes: \(notes)")  // Debug print to check parsed notes
+        try load(midiData: Data(contentsOf: url))
     }
-    
-    func start() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            self.currentTime += 0.1
-        }
+
+    func load(midiData: Data) throws {
+        let parsed = try MidiFileParser.notes(from: midiData)
+        stop()
+        notes = parsed
+        duration = parsed.map(\.endTime).max() ?? 0
+        keyboardLayout = KeyboardLayout(covering: parsed.map(\.pitch))
     }
-    
-    func stop() {
+
+    /// Starts or resumes playback. Calling it while already playing does nothing.
+    func start(at now: Date = Date()) {
+        guard !isPlaying, !notes.isEmpty else { return }
+        if currentTime >= duration { currentTime = 0 }
+        playbackOrigin = now.addingTimeInterval(-currentTime)
+        isPlaying = true
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            self?.advance(to: Date())
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    /// Pauses playback and keeps the position.
+    func pause() {
         timer?.invalidate()
         timer = nil
+        playbackOrigin = nil
+        isPlaying = false
+    }
+
+    /// Stops playback and rewinds to the start.
+    func stop() {
+        pause()
         currentTime = 0
     }
-    
+
+    /// Moves the playhead to the time elapsed since playback started; pauses at the end.
+    func advance(to now: Date) {
+        guard isPlaying, let origin = playbackOrigin else { return }
+        let elapsed = max(0, now.timeIntervalSince(origin))
+        if elapsed >= duration {
+            currentTime = duration
+            pause()
+        } else {
+            currentTime = elapsed
+        }
+    }
+
+    func seek(to time: Double) {
+        currentTime = min(max(0, time), duration)
+        if isPlaying { playbackOrigin = Date().addingTimeInterval(-currentTime) }
+    }
+
     func isNoteActive(_ note: Note) -> Bool {
-        return currentTime >= note.startTime && currentTime < note.startTime + note.duration
+        currentTime >= note.startTime && currentTime < note.endTime
+    }
+
+    /// Pitches sounding at the current time.
+    var activePitches: Set<Int> {
+        Set(notes.filter { isNoteActive($0) }.map(\.pitch))
     }
 }

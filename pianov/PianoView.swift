@@ -1,55 +1,50 @@
 import SwiftUI
 
+/// The song's keyboard, scrolling sideways when it is wider than the window.
 struct PianoView: View {
     @ObservedObject var viewModel: PianoViewModel
-    let whiteKeyWidth: CGFloat = 40
-    let whiteKeyHeight: CGFloat = 200
-    let blackKeyWidth: CGFloat = 30
-    let blackKeyHeight: CGFloat = 120
-    
+
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(60...72, id: \.self) { midiNote in
-                if isWhiteKey(midiNote) {
-                    whiteKey(midiNote)
-                }
+        ScrollView(.horizontal, showsIndicators: true) {
+            KeyboardView(layout: viewModel.keyboardLayout, activePitches: viewModel.activePitches)
+                .padding(.horizontal)
+        }
+    }
+}
+
+/// Draws a keyboard and highlights the keys being played.
+struct KeyboardView: View {
+    let layout: KeyboardLayout
+    let activePitches: Set<Int>
+    var whiteKeyHeight: CGFloat = 160
+    var blackKeyHeight: CGFloat = 100
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(layout.whiteKeys) { key in
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(activePitches.contains(key.midiNote) ? Color.accentColor : Color.white)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.black.opacity(0.6), lineWidth: 1))
+                    .frame(width: CGFloat(key.width), height: whiteKeyHeight)
+                    .offset(x: CGFloat(key.x))
+            }
+            ForEach(layout.blackKeys) { key in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(activePitches.contains(key.midiNote) ? Color.accentColor : Color.black)
+                    .frame(width: CGFloat(key.width), height: blackKeyHeight)
+                    .offset(x: CGFloat(key.x))
             }
         }
-        .overlay(
-            HStack(spacing: 0) {
-                ForEach(60...72, id: \.self) { midiNote in
-                    if !isWhiteKey(midiNote) {
-                        blackKey(midiNote)
-                    }
-                }
-            }
-        )
-    }
-    
-    func isWhiteKey(_ midiNote: Int) -> Bool {
-        let note = midiNote % 12
-        return [0, 2, 4, 5, 7, 9, 11].contains(note)
-    }
-    
-    func whiteKey(_ midiNote: Int) -> some View {
-        let activeNote = viewModel.notes.first(where: { $0.pitch == midiNote && viewModel.isNoteActive($0) })
-        return Rectangle()
-            .fill(activeNote != nil ? Color.blue : Color.white)
-            .frame(width: whiteKeyWidth, height: whiteKeyHeight)
-            .border(Color.black, width: 1)
-    }
-    
-    func blackKey(_ midiNote: Int) -> some View {
-        let activeNote = viewModel.notes.first(where: { $0.pitch == midiNote && viewModel.isNoteActive($0) })
-        return Rectangle()
-            .fill(activeNote != nil ? Color.blue : Color.black)
-            .frame(width: blackKeyWidth, height: blackKeyHeight)
-            .offset(x: -blackKeyWidth / 2)
+        .frame(width: CGFloat(layout.totalWidth), height: whiteKeyHeight, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Piano keyboard")
+        .accessibilityValue(activePitches.isEmpty ? "No keys pressed" : "\(activePitches.count) keys pressed")
     }
 }
 
 struct PianoView_Previews: PreviewProvider {
     static var previews: some View {
-        PianoView(viewModel: PianoViewModel())
+        KeyboardView(layout: KeyboardLayout(range: 48...72), activePitches: [60, 64, 67, 70])
+            .padding()
     }
 }

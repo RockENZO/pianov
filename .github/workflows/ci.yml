@@ -1,0 +1,39 @@
+name: MIDI parser and iOS build
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parser, keyboard layout and playback checks
+        run: bash tests/test-piano.sh
+      - name: Build and test on an iOS Simulator
+        env:
+          TEST_RUNNER_SNAPSHOT_DIR: ${{ runner.temp }}/snapshots
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = sorted((runtime, d["udid"]) for runtime, ds in devices.items() if ".iOS-" in runtime
+                       for d in ds if d["name"].startswith("iPhone"))
+          print(ios[-1][1])')
+          xcodebuild -project pianov.xcodeproj -scheme pianov \
+            -destination "id=$udid" \
+            -derivedDataPath "$RUNNER_TEMP/pianov-build" \
+            CODE_SIGNING_ALLOWED=NO test
+      - name: Upload keyboard snapshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: keyboard-snapshot
+          path: ${{ runner.temp }}/snapshots
+          if-no-files-found: warn

@@ -17,6 +17,8 @@
 		842195082C8C0BCA000B5D18 /* PianoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842195072C8C0BBF000B5D18 /* PianoViewModel.swift */; };
 		8421950A2C8C0BF1000B5D18 /* PianoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842195092C8C0BEC000B5D18 /* PianoView.swift */; };
 		8421950C2C8C0CA5000B5D18 /* Mark-Northam-Married-Life-From-Up.mid in Resources */ = {isa = PBXBuildFile; fileRef = 8421950B2C8C0CA5000B5D18 /* Mark-Northam-Married-Life-From-Up.mid */; };
+		84AC00012D0F0000000B5D18 /* MidiFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AC00022D0F0000000B5D18 /* MidiFile.swift */; };
+		84AC00032D0F0000000B5D18 /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AC00042D0F0000000B5D18 /* KeyboardLayout.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,6 +52,8 @@
 		842195072C8C0BBF000B5D18 /* PianoViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PianoViewModel.swift; sourceTree = "<group>"; };
 		842195092C8C0BEC000B5D18 /* PianoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PianoView.swift; sourceTree = "<group>"; };
 		8421950B2C8C0CA5000B5D18 /* Mark-Northam-Married-Life-From-Up.mid */ = {isa = PBXFileReference; lastKnownFileType = audio.midi; path = "Mark-Northam-Married-Life-From-Up.mid"; sourceTree = "<group>"; };
+		84AC00022D0F0000000B5D18 /* MidiFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MidiFile.swift; sourceTree = "<group>"; };
+		84AC00042D0F0000000B5D18 /* KeyboardLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLayout.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -105,6 +109,8 @@
 				842194DF2C8C0999000B5D18 /* ContentView.swift */,
 				842195092C8C0BEC000B5D18 /* PianoView.swift */,
 				842195072C8C0BBF000B5D18 /* PianoViewModel.swift */,
+				84AC00042D0F0000000B5D18 /* KeyboardLayout.swift */,
+				84AC00022D0F0000000B5D18 /* MidiFile.swift */,
 				842194E12C8C099B000B5D18 /* Assets.xcassets */,
 				842194E32C8C099B000B5D18 /* Preview Content */,
 			);
@@ -224,9 +230,6 @@
 				Base,
 			);
 			mainGroup = 842194D12C8C0999000B5D18;
-			packageReferences = (
-				8421950D2C8C0D68000B5D18 /* XCRemoteSwiftPackageReference "MidiParser" */,
-			);
 			productRefGroup = 842194DB2C8C0999000B5D18 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -272,6 +275,8 @@
 			files = (
 				8421950A2C8C0BF1000B5D18 /* PianoView.swift in Sources */,
 				842195082C8C0BCA000B5D18 /* PianoViewModel.swift in Sources */,
+				84AC00032D0F0000000B5D18 /* KeyboardLayout.swift in Sources */,
+				84AC00012D0F0000000B5D18 /* MidiFile.swift in Sources */,
 				842194E02C8C0999000B5D18 /* ContentView.swift in Sources */,
 				842194DE2C8C0999000B5D18 /* pianovApp.swift in Sources */,
 			);
@@ -600,16 +605,6 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		8421950D2C8C0D68000B5D18 /* XCRemoteSwiftPackageReference "MidiParser" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/matsune/MidiParser.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.2.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
 	};
 	rootObject = 842194D22C8C0999000B5D18 /* Project object */;
 }
