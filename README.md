@@ -28,7 +28,7 @@ xcodebuild -project pianov.xcodeproj -scheme pianov \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO test
 ```
 
-CI (`.github/workflows/ci.yml`) runs both on `macos-15` and uploads a rendered keyboard image
+The project has no package dependencies. CI (`.github/workflows/ci.yml`) runs both on `macos-15` and uploads a rendered keyboard image
 (`keyboard-snapshot` artifact) from the simulator test. The expected note count, pitch range and
 timings for the bundled song come from an independent Python reading of the same file.
 

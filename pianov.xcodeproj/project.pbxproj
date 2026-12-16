@@ -230,9 +230,6 @@
 				Base,
 			);
 			mainGroup = 842194D12C8C0999000B5D18;
-			packageReferences = (
-				8421950D2C8C0D68000B5D18 /* XCRemoteSwiftPackageReference "MidiParser" */,
-			);
 			productRefGroup = 842194DB2C8C0999000B5D18 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -608,16 +605,6 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		8421950D2C8C0D68000B5D18 /* XCRemoteSwiftPackageReference "MidiParser" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/matsune/MidiParser.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.2.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
 	};
 	rootObject = 842194D22C8C0999000B5D18 /* Project object */;
 }
