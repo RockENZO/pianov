@@ -49,6 +49,7 @@ struct PianoTests {
             ("running status and velocity-0 note off", runningStatus),
             ("tempo changes in a separate track", tempoMap),
             ("overlapping notes pair first in, first out", overlappingNotes),
+            ("same-tick events keep file order within a track", sameTickOrder),
             ("meta, SysEx and unknown chunks are skipped", skippedEvents),
             ("invalid files are rejected", invalidFiles),
             ("keyboard keys line up with the gaps", keyboardLayout),
@@ -109,6 +110,22 @@ struct PianoTests {
         try check(close(notes[1].startTime, 0.5) && close(notes[1].duration, 1.0), "second \(notes[1])")
     }
 
+    static func sameTickOrder() throws {
+        // Zero-length C4 (press then release on tick 0), then E4 from 0 to 960.
+        let zeroLength: [UInt8] = [0x00, 0x90, 60, 100, 0x00, 0x80, 60, 0, 0x00, 0x90, 64, 100,
+                                   0x87, 0x40, 0x80, 64, 0] + endOfTrack
+        let notes = try MidiFileParser.notes(from: smf(format: 0, tracks: [zeroLength]))
+        try check(notes.map(\.pitch) == [60, 64], "pitches \(notes.map(\.pitch))")
+        try check(notes[0].duration == 0 && close(notes[1].duration, 1.0), "durations \(notes)")
+
+        // Repeated key: release of the first C4 and press of the second on the same tick (480).
+        let repeated: [UInt8] = [0x00, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0x00, 0x90, 60, 100,
+                                 0x83, 0x60, 0x80, 60, 0] + endOfTrack
+        let again = try MidiFileParser.notes(from: smf(format: 0, tracks: [repeated]))
+        try check(again.count == 2 && again.allSatisfy { close($0.duration, 0.5) }, "repeated \(again)")
+        try check(close(again[1].startTime, 0.5), "second press \(again[1])")
+    }
+
     static func skippedEvents() throws {
         var bytes = [UInt8](smf(format: 0, tracks: []))
         bytes[11] = 1  // one MTrk, preceded by an unknown chunk below
@@ -130,6 +147,7 @@ struct PianoTests {
     static func invalidFiles() throws {
         try expectError(.notStandardMidiFile, Data([0x90, 60, 100, 0]), "raw event bytes")
         try expectError(.unsupportedTimeDivision, smf(division: 0xE728, tracks: [endOfTrack]), "SMPTE division")
+        try expectError(.unsupportedFormat(2), smf(format: 2, tracks: [endOfTrack]), "format 2")
         try expectError(.noNotes, smf(tracks: [endOfTrack]), "no notes")
         try expectError(.truncated("track 1"), smf(tracks: [[0x00, 0x90]]).dropLast(1), "short track chunk")
         try expectError(.truncated("event data"), smf(tracks: [[0x00, 0x90, 60]]), "event cut short")

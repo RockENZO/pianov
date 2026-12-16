@@ -17,6 +17,7 @@ struct Note: Identifiable, Equatable {
 enum MidiFileError: LocalizedError, Equatable {
     case notStandardMidiFile
     case unsupportedTimeDivision
+    case unsupportedFormat(Int)
     case truncated(String)
     case malformed(String)
     case noNotes
@@ -25,6 +26,8 @@ enum MidiFileError: LocalizedError, Equatable {
         switch self {
         case .notStandardMidiFile:
             return "This is not a Standard MIDI File (missing MThd header)."
+        case .unsupportedFormat(let format):
+            return "MIDI format \(format) (independent sequences) is not supported; use format 0 or 1."
         case .unsupportedTimeDivision:
             return "SMPTE time division is not supported; the file must use ticks per quarter note."
         case .truncated(let context):
@@ -37,11 +40,14 @@ enum MidiFileError: LocalizedError, Equatable {
     }
 }
 
-/// Reads Standard MIDI Files (format 0, 1 and 2) into timed notes.
+/// Reads Standard MIDI Files (format 0 and 1) into timed notes.
 ///
 /// Handles the MThd/MTrk chunk structure, delta times before every event, running status,
 /// meta and SysEx events, and tempo changes from any track. Note On with velocity 0 counts as
-/// Note Off. Overlapping notes on the same channel and pitch are paired first in, first out.
+/// Note Off. Notes are paired within their own track in file order, so a release written
+/// before a press on the same tick ends the earlier note, and a zero-length note stays zero
+/// length. Overlapping notes on the same channel and pitch are paired first in, first out.
+/// Format 2 files hold independent sequences with their own tempo maps and are rejected.
 enum MidiFileParser {
     static func notes(from data: Data) throws -> [Note] {
         let bytes = [UInt8](data)
@@ -53,7 +59,8 @@ enum MidiFileParser {
         guard headerLength >= 6, headerLength <= bytes.count - 8 else {
             throw MidiFileError.truncated("the header")
         }
-        _ = try header.uint(2, "the file format")
+        let format = try header.uint(2, "the file format")
+        guard format <= 1 else { throw MidiFileError.unsupportedFormat(format) }
         let trackCount = try header.uint(2, "the track count")
         let division = try header.uint(2, "the time division")
         guard division & 0x8000 == 0 else { throw MidiFileError.unsupportedTimeDivision }
@@ -81,22 +88,15 @@ enum MidiFileParser {
         }
 
         let tempoMap = TempoMap(changes: tempoChanges, ticksPerQuarter: division)
-        // Same tick: release before press, so a repeated note does not swallow its own restart.
-        events.sort { a, b in
-            if a.tick != b.tick { return a.tick < b.tick }
-            if a.isOn != b.isOn { return !a.isOn }
-            if a.track != b.track { return a.track < b.track }
-            return a.order < b.order
-        }
-
-        var open: [Int: [Int]] = [:]  // (channel << 8 | pitch) -> start ticks, oldest first
+        // Events are already in file order: track by track, each track in tick order.
+        var open: [Int: [Int]] = [:]  // (track << 12 | channel << 8 | pitch) -> start ticks, oldest first
         var notes: [Note] = []
         func appendNote(pitch: Int, from startTick: Int, to endTick: Int) {
             let start = tempoMap.seconds(atTick: startTick)
             notes.append(Note(pitch: pitch, startTime: start, duration: tempoMap.seconds(atTick: endTick) - start))
         }
         for event in events {
-            let key = event.channel << 8 | event.pitch
+            let key = event.track << 12 | event.channel << 8 | event.pitch
             if event.isOn {
                 open[key, default: []].append(event.tick)
             } else if var starts = open[key], !starts.isEmpty {
@@ -119,7 +119,6 @@ enum MidiFileParser {
                                    events: inout [NoteEvent], tempoChanges: inout [TempoChange]) throws -> Int {
         var tick = 0
         var runningStatus: UInt8?
-        var order = 0
         while !reader.isAtEnd {
             tick += try reader.variableLength("a delta time")
             var status = try reader.peek("an event")
@@ -163,8 +162,7 @@ enum MidiFileParser {
             if kind == 0x9 || kind == 0x8 {
                 let isOn = kind == 0x9 && second > 0
                 events.append(NoteEvent(tick: tick, isOn: isOn, channel: Int(status & 0x0F),
-                                        pitch: Int(first & 0x7F), track: index, order: order))
-                order += 1
+                                        pitch: Int(first & 0x7F), track: index))
             }
         }
         return tick
@@ -177,7 +175,6 @@ private struct NoteEvent {
     let channel: Int
     let pitch: Int
     let track: Int
-    let order: Int
 }
 
 private struct TempoChange {
