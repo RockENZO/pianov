@@ -38,6 +38,19 @@
                ReferencedContainer = "container:pianov.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "842194F32C8C099B000B5D18"
+               BuildableName = "pianovUITests.xctest"
+               BlueprintName = "pianovUITests"
+               ReferencedContainer = "container:pianov.xcodeproj">
+            </BuildableReference>
+            <SelectedTests>
+               <Test Identifier = "pianovUITests/testPractice()">
+               </Test>
+            </SelectedTests>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

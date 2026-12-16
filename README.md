@@ -16,6 +16,19 @@ It shows the notes; it does not make sound.
 The app loads `Mark-Northam-Married-Life-From-Up.mid` from the bundle on launch (810 notes,
 D2 to C8, about 2:44).
 
+## Practice a passage
+
+Pause and drag the song position slider to the beginning of a passage. Tap **Set A**,
+move forward, then tap **Set B**. The playhead returns to A. Tap **Play** to repeat
+the passage. You can also mark both points while playing.
+
+- Choose 0.5×, 0.75×, 1× or 1.25×. The clock and markers always show song time.
+- B must be later than A. Playback includes A and wraps at B, keeping the time
+  past B even if a timer callback arrives late.
+- **Pause** keeps the loop. **Clear** continues from the current position.
+  Moving the slider outside the loop clears it. **Stop** clears both markers
+  and rewinds, keeping your speed until the next song load.
+
 ## Build and run
 
 Open `pianov.xcodeproj` in Xcode 16 or later and run the `pianov` scheme on an iOS 18 simulator
@@ -29,7 +42,7 @@ xcodebuild -project pianov.xcodeproj -scheme pianov \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO test
 ```
 
-The project has no package dependencies. CI (`.github/workflows/ci.yml`) runs both on `macos-15` and uploads a rendered keyboard image
+The project has no package dependencies. CI (`.github/workflows/ci.yml`) runs the Swift checks and simulator tests, including the practice controls, on `macos-15` and uploads a rendered keyboard image
 (`keyboard-snapshot` artifact) from the simulator test. The expected note count, pitch range and
 timings for the bundled song come from an independent Python reading of the same file.
 

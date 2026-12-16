@@ -23,12 +23,25 @@ final class pianovUITests: XCTestCase {
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testPractice() throws {
         let app = XCUIApplication()
         app.launch()
-
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 15))
+        app.buttons["Pause"].tap()
+        app.buttons["Stop"].tap()
+        app.buttons["Set A"].tap()
+        XCTAssertFalse(app.buttons["Set B"].isEnabled)
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.3)
+        XCTAssertTrue(app.buttons["Set B"].isEnabled)
+        app.buttons["Set B"].tap()
+        XCTAssertTrue(app.staticTexts["loopStatus"].label.hasPrefix("Looping"))
+        XCTAssertTrue(app.buttons["Play"].exists)
+        app.segmentedControls.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.segmentedControls.buttons.element(boundBy: 0).isSelected)
+        app.buttons["Play"].tap()
+        app.buttons["Clear"].tap()
+        XCTAssertFalse(app.buttons["Clear"].isEnabled)
+        XCTAssertTrue(app.buttons["Pause"].exists)
     }
 
     @MainActor
