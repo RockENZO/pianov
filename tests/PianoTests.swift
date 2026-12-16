@@ -17,8 +17,16 @@ func close(_ a: Double, _ b: Double, tolerance: Double = 1e-6) -> Bool { abs(a -
 /// Builds a Standard MIDI File from raw track bodies.
 func smf(format: UInt16 = 1, division: UInt16 = 480, tracks: [[UInt8]]) -> Data {
     func be(_ value: Int, _ count: Int) -> [UInt8] { (0..<count).reversed().map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) } }
-    var bytes = Array("MThd".utf8) + be(6, 4) + be(Int(format), 2) + be(tracks.count, 2) + be(Int(division), 2)
-    for track in tracks { bytes += Array("MTrk".utf8) + be(track.count, 4) + track }
+    var bytes: [UInt8] = Array("MThd".utf8)
+    bytes += be(6, 4)
+    bytes += be(Int(format), 2)
+    bytes += be(tracks.count, 2)
+    bytes += be(Int(division), 2)
+    for track in tracks {
+        bytes += Array("MTrk".utf8)
+        bytes += be(track.count, 4)
+        bytes += track
+    }
     return Data(bytes)
 }
 
@@ -104,12 +112,17 @@ struct PianoTests {
     static func skippedEvents() throws {
         var bytes = [UInt8](smf(format: 0, tracks: []))
         bytes[11] = 1  // one MTrk, preceded by an unknown chunk below
-        bytes += Array("XFIH".utf8) + [0, 0, 0, 2, 0xAA, 0xBB]
-        let track: [UInt8] = [0x00, 0xFF, 0x03, 0x04] + Array("Lead".utf8)  // track name
-            + [0x00, 0xF0, 0x03, 0x7E, 0x09, 0xF7]  // SysEx
-            + [0x00, 0xC0, 0x05]  // program change: one data byte
-            + [0x00, 0x90, 72, 64, 0x83, 0x60, 0x80, 72, 0] + endOfTrack
-        bytes += Array("MTrk".utf8) + [0, 0, 0, UInt8(track.count)] + track
+        bytes += Array("XFIH".utf8)
+        bytes += [0, 0, 0, 2, 0xAA, 0xBB]
+        var track: [UInt8] = [0x00, 0xFF, 0x03, 0x04]  // track name
+        track += Array("Lead".utf8)
+        track += [0x00, 0xF0, 0x03, 0x7E, 0x09, 0xF7]  // SysEx
+        track += [0x00, 0xC0, 0x05]  // program change: one data byte
+        track += [0x00, 0x90, 72, 64, 0x83, 0x60, 0x80, 72, 0]
+        track += endOfTrack
+        bytes += Array("MTrk".utf8)
+        bytes += [0, 0, 0, UInt8(track.count)]
+        bytes += track
         let notes = try MidiFileParser.notes(from: Data(bytes))
         try check(notes.map(\.pitch) == [72] && close(notes[0].duration, 0.5), "notes \(notes)")
     }
