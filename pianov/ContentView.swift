@@ -1,8 +1,10 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @StateObject private var viewModel = PianoViewModel()
     @State private var errorMessage: String?
+    @State private var isImporting = false
 
     var body: some View {
         ScrollView {
@@ -14,6 +16,16 @@ struct ContentView: View {
         VStack(spacing: 20) {
             Text("Piano Visualization")
                 .font(.largeTitle.bold())
+
+            if !viewModel.songTitle.isEmpty {
+                Text(viewModel.songTitle)
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("songTitle")
+            }
 
             if viewModel.notes.isEmpty {
                 Text(errorMessage == nil ? "Loading…" : "No notes loaded")
@@ -39,6 +51,13 @@ struct ContentView: View {
             }
             .disabled(viewModel.duration <= 0)
 
+            Button("Open MIDI File…") {
+                isImporting = true
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("openMidiFile")
+            .accessibilityHint("Choose a Standard MIDI File to show instead of the current song")
+
             if viewModel.duration > 0 {
                 PracticeControls(model: viewModel)
                     .frame(maxWidth: 520)
@@ -52,6 +71,9 @@ struct ContentView: View {
             }
         }
         .padding(.vertical)
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.midi]) { result in
+            openPickedFile(result)
+        }
         .onAppear {
             guard viewModel.notes.isEmpty else { return }
             do {
@@ -63,6 +85,18 @@ struct ContentView: View {
         }
         .onDisappear {
             viewModel.pause()
+        }
+    }
+
+    private func openPickedFile(_ result: Result<URL, Error>) {
+        do {
+            try viewModel.loadMidiFile(at: result.get())
+            errorMessage = nil
+        } catch CocoaError.userCancelled {
+            return
+        } catch {
+            let kept = viewModel.notes.isEmpty ? "" : " The current song is still loaded."
+            errorMessage = "Couldn't open that file. \(error.localizedDescription)\(kept)"
         }
     }
 

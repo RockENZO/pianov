@@ -56,6 +56,7 @@ struct PianoTests {
             ("practice playback preserves song time across speed and seek changes", practiceSpeed),
             ("loop boundaries, overshoot, pause and reset", practiceLoop),
             ("playback clock starts once, pauses and ends", playback),
+            ("picked files load, and a bad pick keeps the current song", pickedFile),
         ]
         var failures = 0
         for (name, test) in tests {
@@ -256,5 +257,40 @@ struct PianoTests {
         try check(model.currentTime == model.duration && !model.isPlaying, "playback stops at the end")
         model.stop()
         try check(model.currentTime == 0, "stop rewinds")
+    }
+
+    static func pickedFile() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pianov-picked-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let model = PianoViewModel()
+        try model.loadMidiFile(at: URL(fileURLWithPath: "Mark-Northam-Married-Life-From-Up.mid"))
+        try check(model.notes.count == 810 && model.songTitle == "Mark-Northam-Married-Life-From-Up",
+                  "bundled file by URL: \(model.notes.count) \(model.songTitle)")
+        model.setSpeed(0.5)
+        model.seek(to: 10)
+        model.markStart()
+
+        // A file that is not MIDI, then a missing file: both fail and change nothing.
+        let notMidi = directory.appendingPathComponent("notes.mid")
+        try Data("not a midi file".utf8).write(to: notMidi)
+        for url in [notMidi, directory.appendingPathComponent("missing.mid")] {
+            let loaded = (try? model.loadMidiFile(at: url)) != nil
+            try check(!loaded, "\(url.lastPathComponent) loaded without error")
+            try check(model.notes.count == 810 && model.songTitle == "Mark-Northam-Married-Life-From-Up"
+                      && model.currentTime == 10 && model.speed == 0.5 && model.practiceLoop == .marking(10),
+                      "\(url.lastPathComponent) changed the loaded song")
+        }
+
+        // A valid pick replaces the song and starts it fresh.
+        let scale = directory.appendingPathComponent("Two notes.mid")
+        try smf(format: 0, tracks: [[0x00, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0,
+                                     0x00, 0x90, 62, 100, 0x83, 0x60, 0x80, 62, 0] + endOfTrack]).write(to: scale)
+        try model.loadMidiFile(at: scale)
+        try check(model.notes.map(\.pitch) == [60, 62] && close(model.duration, 1.0), "picked notes \(model.notes)")
+        try check(model.songTitle == "Two notes" && model.currentTime == 0 && model.speed == 1
+                  && model.practiceLoop == .off && !model.isPlaying, "picked song state")
     }
 }
