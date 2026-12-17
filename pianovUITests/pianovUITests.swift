@@ -27,6 +27,8 @@ final class pianovUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.staticTexts["songTitle"].label, "Mark-Northam-Married-Life-From-Up")
+        XCTAssertTrue(app.buttons["openMidiFile"].isEnabled)
         app.buttons["Pause"].tap()
         app.buttons["Stop"].tap()
         app.buttons["Set A"].tap()

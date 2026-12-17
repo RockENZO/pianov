@@ -6,6 +6,8 @@ final class PianoViewModel: ObservableObject {
     @Published private(set) var notes: [Note] = []
     @Published private(set) var keyboardLayout = KeyboardLayout(covering: [])
     @Published private(set) var isPlaying = false
+    /// The loaded song's file name without its extension.
+    @Published private(set) var songTitle = ""
 
     static let speeds = [0.5, 0.75, 1.0, 1.25]
     @Published private(set) var speed = 1.0
@@ -33,13 +35,23 @@ final class PianoViewModel: ObservableObject {
             throw NSError(domain: "PianoViewModel", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Unable to find \(fileName).mid in the app bundle"])
         }
-        try load(midiData: Data(contentsOf: url))
+        try load(midiData: Data(contentsOf: url), title: fileName)
     }
 
-    func load(midiData: Data) throws {
+    /// Loads a file the user picked, such as one from the Files app. The URL may be
+    /// security-scoped. If the file cannot be read or parsed, the current song stays loaded.
+    func loadMidiFile(at url: URL) throws {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        try load(midiData: Data(contentsOf: url), title: url.deletingPathExtension().lastPathComponent)
+    }
+
+    /// Replaces the song only after `midiData` parses. Rewinds, clears the loop and resets the speed.
+    func load(midiData: Data, title: String = "") throws {
         let parsed = try MidiFileParser.notes(from: midiData)
         stop()
         speed = 1
+        songTitle = title
         notes = parsed
         duration = parsed.map(\.endTime).max() ?? 0
         keyboardLayout = KeyboardLayout(covering: parsed.map(\.pitch))

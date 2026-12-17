@@ -16,6 +16,13 @@ It shows the notes; it does not make sound.
 The app loads `Mark-Northam-Married-Life-From-Up.mid` from the bundle on launch (810 notes,
 D2 to C8, about 2:44).
 
+## Open your own MIDI file
+
+Tap **Open MIDI File…** and choose a `.mid` file in the Files picker (on the device, in iCloud
+Drive or from another file provider). The file name appears under the title. The new song starts
+paused at 0:00 at 1× with no loop. If the file can't be read or isn't a supported MIDI file, the
+app shows the reason and keeps the current song, position, speed and loop.
+
 ## Practice a passage
 
 Pause and drag the song position slider to the beginning of a passage. Tap **Set A**,
@@ -48,6 +55,7 @@ timings for the bundled song come from an independent Python reading of the same
 
 ## Limitations
 
-- No audio output, and no file picker: the bundled song is the only input.
+- No audio output.
+- Picked songs aren't remembered. Each launch opens the bundled song again.
 - The bundled MIDI file is a third-party arrangement of a film score. Its licence is not
   recorded in this repository.
