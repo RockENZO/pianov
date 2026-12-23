@@ -51,6 +51,7 @@ struct PianoTests {
             ("overlapping notes pair first in, first out", overlappingNotes),
             ("same-tick events keep file order within a track", sameTickOrder),
             ("meta, SysEx and unknown chunks are skipped", skippedEvents),
+            ("channel 10 percussion does not light piano keys", percussion),
             ("invalid files are rejected", invalidFiles),
             ("keyboard keys line up with the gaps", keyboardLayout),
             ("practice playback preserves song time across speed and seek changes", practiceSpeed),
@@ -145,6 +146,21 @@ struct PianoTests {
         bytes += track
         let notes = try MidiFileParser.notes(from: Data(bytes))
         try check(notes.map(\.pitch) == [72] && close(notes[0].duration, 0.5), "notes \(notes)")
+    }
+
+    static func percussion() throws {
+        // C4 on channel 1, then a kick (36) and crash (49) on channel 10 that ring longer.
+        let piano: [UInt8] = [0x00, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0] + endOfTrack
+        let drums: [UInt8] = [0x00, 0x99, 36, 100, 0x00, 49, 100, 0x87, 0x40, 0x89, 36, 0, 0x00, 49, 0] + endOfTrack
+        let notes = try MidiFileParser.notes(from: smf(tracks: [piano, drums]))
+        try check(notes.map(\.pitch) == [60] && close(notes[0].duration, 0.5), "notes \(notes)")
+        try check(KeyboardLayout(covering: notes.map(\.pitch)).range == 60...60, "keyboard widened for drums")
+        // Channel 9 and channel 11 are ordinary instruments.
+        for channel in [UInt8(8), 10] {
+            let track: [UInt8] = [0x00, 0x90 | channel, 60, 100, 0x83, 0x60, 0x80 | channel, 60, 0] + endOfTrack
+            try check(try MidiFileParser.notes(from: smf(tracks: [track])).count == 1, "channel \(channel + 1) dropped")
+        }
+        try expectError(.onlyPercussion, smf(tracks: [drums]), "drums only")
     }
 
     static func invalidFiles() throws {

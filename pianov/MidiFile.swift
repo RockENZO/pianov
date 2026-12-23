@@ -21,6 +21,7 @@ enum MidiFileError: LocalizedError, Equatable {
     case truncated(String)
     case malformed(String)
     case noNotes
+    case onlyPercussion
 
     var errorDescription: String? {
         switch self {
@@ -36,6 +37,8 @@ enum MidiFileError: LocalizedError, Equatable {
             return "The MIDI file is malformed: \(context)."
         case .noNotes:
             return "No notes found in the MIDI file."
+        case .onlyPercussion:
+            return "This MIDI file only has percussion (channel 10), which has no piano keys to show."
         }
     }
 }
@@ -47,8 +50,13 @@ enum MidiFileError: LocalizedError, Equatable {
 /// Note Off. Notes are paired within their own track in file order, so a release written
 /// before a press on the same tick ends the earlier note, and a zero-length note stays zero
 /// length. Overlapping notes on the same channel and pitch are paired first in, first out.
+/// Channel 10 is left out: General MIDI reserves it for percussion, where a note number picks
+/// a drum, not a pitch.
 /// Format 2 files hold independent sequences with their own tempo maps and are rejected.
 enum MidiFileParser {
+    /// MIDI channel 10, numbered from zero as in a status byte.
+    private static let percussionChannel = 9
+
     static func notes(from data: Data) throws -> [Note] {
         let bytes = [UInt8](data)
         guard bytes.count >= 8, Array(bytes[0..<4]) == Array("MThd".utf8) else {
@@ -95,7 +103,7 @@ enum MidiFileParser {
             let start = tempoMap.seconds(atTick: startTick)
             notes.append(Note(pitch: pitch, startTime: start, duration: tempoMap.seconds(atTick: endTick) - start))
         }
-        for event in events {
+        for event in events where event.channel != percussionChannel {
             let key = event.track << 12 | event.channel << 8 | event.pitch
             if event.isOn {
                 open[key, default: []].append(event.tick)
@@ -110,7 +118,10 @@ enum MidiFileParser {
             for startTick in starts { appendNote(pitch: key & 0xFF, from: startTick, to: lastTick) }
         }
 
-        guard !notes.isEmpty else { throw MidiFileError.noNotes }
+        guard !notes.isEmpty else {
+            let hasPercussion = events.contains { $0.isOn && $0.channel == percussionChannel }
+            throw hasPercussion ? MidiFileError.onlyPercussion : MidiFileError.noNotes
+        }
         return notes.sorted { ($0.startTime, $0.pitch) < ($1.startTime, $1.pitch) }
     }
 
