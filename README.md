@@ -9,6 +9,8 @@ It shows the notes; it does not make sound.
   chunks, delta times, running status, meta and SysEx events, and tempo changes from any track.
   Note On with velocity 0 counts as Note Off; notes pair within their track in file order.
   SMPTE time division is not supported.
+- Leaves out channel 10, which General MIDI reserves for percussion: its note numbers pick drums,
+  not piano keys. A file with only percussion is rejected with that reason.
 - Sizes the keyboard to the song's pitch range (`pianov/KeyboardLayout.swift`) and scrolls it
   sideways when it is wider than the screen. Black keys sit on the gaps between white keys.
 - Plays on a wall-clock timer with Play/Pause and Stop, and stops at the end of the song.
@@ -56,6 +58,7 @@ timings for the bundled song come from an independent Python reading of the same
 ## Limitations
 
 - No audio output.
+- Drums that a file puts on another channel (a GS or XG setting) still show as piano notes.
 - Picked songs aren't remembered. Each launch opens the bundled song again.
 - The bundled MIDI file is a third-party arrangement of a film score. Its licence is not
   recorded in this repository.
